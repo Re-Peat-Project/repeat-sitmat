@@ -33,8 +33,9 @@ baseline_out/            output of sitmat_baseline.py
 | `concession` | Konsesi | gambutindonesia | ~1150 | one snapshot request per calendar day |
 
 Concession snapshots return a different set of points each day, so the union is kept.
-Each point's `history` block always covers the last 30 days and ignores the requested date,
-so only the `detail` block is used for the requested day.
+Each point's `history` block covers the last 30 days and ignores the requested date.
+The extractor uses `detail` for the daily snapshots and fills gaps from the dated records
+in archived histories. This keeps readings available after they leave the portal's rolling window.
 
 ### How far back the portal goes (tested 2026-10-14, again 2026-10-29)
 
@@ -56,6 +57,7 @@ Two other endpoints were checked on 2026-10-29. `/api/sekatkanal` serves 8,512 c
 python update.py            # download what is new, rebuild the CSVs, assign regions to new stations
 python update.py --check    # how far behind is the data (no requests)
 python update.py --no-geo   # skip the spatial join even if new stations appeared
+python update.py --end YYYY-MM-DD  # rebuild through a specified observation date
 ```
 
 It fetches every missing concession day plus the last two (they may have been partial), refreshes the community stations (their history is merged with what is on disk, since the API only reaches back 90 days), rebuilds `sitmat_out/processed/`, and runs `prepare_geo.py` when new stations have no KHG or province yet (needs geopandas; otherwise it prints the command). A full community refresh is about 125 requests, so allow a few minutes. If it stops on a rate limit, run it again. Extra options go to the extractor, e.g. `python update.py --delay 2.5`. Then reload the dashboard.
@@ -91,7 +93,9 @@ and `--spike-cm` (default 60) sets the `spike` flag.
 
 Flagged values are kept in the CSVs, not removed.
 
-Current data (`qc_report.txt`): 2026-04-01 to 2026-10-22, 124 community and 1159 concession stations. `python update.py --check` gives the latest day on disk.
+See [the QC report](sitmat_out/processed/qc_report.txt) for the processed range, station counts and flags. `python update.py --check` gives the latest observation day on disk.
+
+To refresh the RE-PEAT National Profile chart from these CSVs, run `python repeat-dashboard/pipeline/build_national.py --steps sitmat` from the project workspace using the project Python environment. The dashboard build reads this repository's `sitmat_out/processed/` directory by default.
 
 **Used by the pipeline.** `repeat_common.tma` reads `daily_long.csv`, `stations.csv` and `stations_geo.csv` (`has_loc`) from the folder named by `tma.path`: concession stations only and `range`/`spike` readings dropped by default. The chain's `local_inputs` step clips these three files to each KHG in `_khg/<code>_<name>/00_inputs/sitmat/` and points `tma.path` there; without the clip it uses `${SITMAT_PROCESSED}` (= `repeat-sitmat/sitmat_out/processed`).
 
@@ -178,8 +182,8 @@ checked with the dataviz palette validator in light and dark mode.
 
 ## Known data caveats
 
-- **Short record.** About six months covers one dry-season drawdown and the start of the wet season. Trends cannot be separated from seasonality, so read them as drawdown and recession rate.
+- **Short record.** The series covers one dry-season drawdown and the start of the wet season. Trends cannot be separated from seasonality, so read them as drawdown and recession rate.
 - **Station dropout.** Concession points reporting per day fall from about 740 in April to about 400 in October, with some near-empty days. The dashboard compares stations with themselves for this reason.
 - **No rain or soil moisture.** `rain_fall_mm` and `soil_moisture_pct` are 0 in every concession row (not returned by the portal), and `water_level_min/max_cm` equal `water_level_cm`. The dashboard ignores them. A water balance (neraca air) needs external rainfall, e.g. CHIRPS or GPM IMERG joined by KHG.
-- Community stations: mean coverage 27% (measured over the 91 days from 2026-07-24, `qc_report.txt`), 32 of the 74 with readings carry a `range` or `spike` flag, and their status classes do not follow the −40/−80 cm breaks.
+- Community stations have uneven coverage. See `qc_report.txt` for coverage and flagged readings. Their portal status classes use different thresholds from the −40/−80 cm level breaks.
 - Some stations have bad coordinates (see Data quality); station IDs for concession points may not be stable across days (`check_output.py`).

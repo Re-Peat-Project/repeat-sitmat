@@ -404,10 +404,10 @@ def concession_rows(out):
     """
     Daily rows for concession points.
     * one row per (point, requested date) from the `detail` block  -> 'snapshot'
-    * plus the 30-day `history` of the NEWEST file, only for dates
-      with no snapshot (fills gaps)                                -> 'history'
+    * archived rolling histories fill dates without a snapshot     -> 'history'
     """
-    info, rows = {}, []
+    info, rows, history = {}, [], {}
+    parsed_days = {}
     files = sorted((out / "raw" / "concession").glob("*.json.gz"))
     for fp in files:
         req_day = parse_date(fp.name[:10])
@@ -436,20 +436,26 @@ def concession_rows(out):
                 "status": p.get("Status", ""), "source": "snapshot",
                 "flag": "" if day == req_day else "date_mismatch",
             })
-    if files:                                          # gap-fill from newest file's history
-        for f in load_gz(files[-1]).get("features", []):
-            p = f["properties"]
             for h in p.get("history") or []:
-                day = parse_date(h.get("tanggal"))
-                if day:
-                    rows.append({
-                        "kind": "concession", "station_id": p.get("id"), "date": day,
-                        "water_level_cm": num(h.get("water_level")),
-                        "water_level_min_cm": None, "water_level_max_cm": None,
-                        "soil_moisture_pct": num(h.get("soil_moisture")),
-                        "rain_fall_mm": num(h.get("rain_fall")),
-                        "status": "", "source": "history", "flag": "",
-                    })
+                label = h.get("tanggal")
+                if label not in parsed_days:
+                    parsed_days[label] = parse_date(label)
+                day = parsed_days[label]
+                if not day:
+                    continue
+                key = (sid, day)
+                level = num(h.get("water_level"))
+                if level is None and key in history:
+                    continue
+                history[key] = {
+                    "kind": "concession", "station_id": sid, "date": day,
+                    "water_level_cm": level,
+                    "water_level_min_cm": None, "water_level_max_cm": None,
+                    "soil_moisture_pct": num(h.get("soil_moisture")),
+                    "rain_fall_mm": num(h.get("rain_fall")),
+                    "status": "", "source": "history", "flag": "",
+                }
+    rows.extend(history.values())
     return rows, info
 
 

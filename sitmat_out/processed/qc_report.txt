@@ -1,10 +1,10 @@
-Range 2026-04-01 .. 2026-10-30  (213 days)
-Rows: 140239
+Range 2026-04-01 .. 2026-11-23  (237 days)
+Rows: 150724
 
-[community] stations with data: 124 (coverage measured from 2026-08-01, 91 days)
-  mean coverage: 30%; stations under 50% coverage: 78
-  flags: {'range': 141, 'spike': 60}
+[community] stations with data: 125 (coverage measured from 2026-08-25, 91 days)
+  mean coverage: 36%; stations under 50% coverage: 80
+  flags: {'range': 146, 'spike': 62}
 
-[concession] stations with data: 1160 (coverage measured from 2026-04-01, 213 days)
-  mean coverage: 55%; stations under 50% coverage: 465
-  flags: {'spike': 109, 'range': 21}
+[concession] stations with data: 1166 (coverage measured from 2026-04-01, 237 days)
+  mean coverage: 53%; stations under 50% coverage: 518
+  flags: {'spike': 112, 'range': 21}
